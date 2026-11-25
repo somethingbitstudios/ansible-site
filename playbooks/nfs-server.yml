@@ -1,0 +1,52 @@
+---
+- name: Configure NFS servers
+  hosts: nfs_servers
+  become: true
+
+  tasks:
+    - name: Install NFS server on bijec
+      ansible.builtin.dnf:
+        name: nfs-utils
+        state: present
+      when: ansible_facts["os_family"] == "RedHat"
+
+    - name: Install NFS server on VM
+      ansible.builtin.apt:
+        name: nfs-kernel-server
+        state: present
+        update_cache: true
+      when: ansible_facts["os_family"] == "Debian"
+
+    - name: Create NFS directory
+      ansible.builtin.file:
+        path: "{{ nfs_export_path }}"
+        state: directory
+        mode: "0777"
+
+    - name: Configure NFS export
+      ansible.builtin.lineinfile:
+        path: /etc/exports
+        regexp: '^{{ nfs_export_path | regex_escape }}\s+'
+        line: "{{ nfs_export_path }} {{ nfs_allowed_client }}(rw,sync,no_subtree_check,insecure,fsid=0)"
+        state: present
+      notify: Reload NFS exports
+
+    - name: Start NFS server on bijec
+      ansible.builtin.service:
+        name: nfs-server
+        state: started
+        enabled: true
+      when: ansible_facts["os_family"] == "RedHat"
+
+    - name: Start NFS server on VM
+      ansible.builtin.service:
+        name: nfs-kernel-server
+        state: started
+        enabled: true
+      when: ansible_facts["os_family"] == "Debian"
+
+  handlers:
+    - name: Reload NFS exports
+      ansible.builtin.command:
+        cmd: exportfs -rav
+      changed_when: true

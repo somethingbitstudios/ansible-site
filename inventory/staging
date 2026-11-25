@@ -1,1 +1,13 @@
+[bijec]
 bijec ansible_host=bijec.nti.tul.cz ansible_user=admin
+
+[vms]
+vm ansible_connection=local
+
+[nfs_servers:children]
+bijec
+vms
+
+[nfs_clients:children]
+bijec
+vms

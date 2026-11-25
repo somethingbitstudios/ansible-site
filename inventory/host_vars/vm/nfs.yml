@@ -1,0 +1,4 @@
+---
+nfs_peer_ip: "2001:718:1c01:21:250:56ff:fe8e:737f"
+nfs_allowed_client: "2001:718:1c01:21:250:56ff:fe8e:737f"
+

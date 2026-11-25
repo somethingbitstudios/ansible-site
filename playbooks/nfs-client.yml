@@ -1,0 +1,32 @@
+---
+- name: Configure NFS clients
+  hosts: nfs_clients
+  become: true
+
+  tasks:
+    - name: Install NFS client on bijec
+      ansible.builtin.dnf:
+        name: nfs-utils
+        state: present
+      when: ansible_facts["os_family"] == "RedHat"
+
+    - name: Install NFS client on VM
+      ansible.builtin.apt:
+        name: nfs-common
+        state: present
+        update_cache: true
+      when: ansible_facts["os_family"] == "Debian"
+
+    - name: Create mount directory
+      ansible.builtin.file:
+        path: "{{ nfs_mount_path }}"
+        state: directory
+        mode: "0755"
+
+    - name: Mount NFS share from peer
+      ansible.posix.mount:
+        src: "[{{ nfs_peer_ip }}]:/"
+        path: "{{ nfs_mount_path }}"
+        fstype: nfs
+        opts: "rw,_netdev,nfsvers=4,proto=tcp6"
+        state: mounted
