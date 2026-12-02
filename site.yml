@@ -9,3 +9,5 @@
   ansible.builtin.import_playbook: playbooks/users.yml
 - name: Configure samba
   ansible.builtin.import_playbook: playbooks/samba.yml
+- name: Configure Docker, deploy HTTP container
+  ansible.builtin.import_playbook: playbooks/docker.yml

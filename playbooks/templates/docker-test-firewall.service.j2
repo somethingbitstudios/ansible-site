@@ -1,0 +1,14 @@
+
+[Unit]
+Description=Restrict Docker test HTTP port to authorized IPv6 networks
+Requires=docker.service
+After=docker.service
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/docker-test-firewall
+RemainAfterExit=yes
+
+[Install]
+WantedBy=docker.service

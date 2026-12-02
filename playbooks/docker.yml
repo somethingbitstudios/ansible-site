@@ -1,0 +1,67 @@
+---
+- name: Install Docker Engine and run the HTTP test container
+  hosts: bijec
+  become: true
+
+  vars:
+    docker_test_image: nginx:alpine
+    docker_test_container_name: tul-docker-test
+    docker_test_host_port: 8080
+    docker_test_container_port: 80
+    docker_test_firewall_chain: ANSIBLE-DOCKER-USER
+    docker_test_external_interface: ens192
+    docker_test_allowed_networks:
+      - "2001:718:1c01:21::/64"
+      - "2001:718:1c01:11::1:17/128"
+  roles:
+    - role: docker
+
+  tasks:
+    - name: Install iptables and Python requests for Docker management
+      ansible.builtin.package:
+        name:
+          - iptables
+          - python3-requests
+        state: present
+
+    - name: Deploy the Docker HTTP firewall rules
+      ansible.builtin.template:
+        src: templates/docker-test-firewall.sh.j2
+        dest: /usr/local/sbin/docker-test-firewall
+        owner: root
+        group: root
+        mode: "0750"
+      notify: Restart Docker HTTP firewall
+
+    - name: Install the persistent Docker HTTP firewall systemd unit
+      ansible.builtin.template:
+        src: templates/docker-test-firewall.service.j2
+        dest: /etc/systemd/system/docker-test-firewall.service
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Restart Docker HTTP firewall
+
+    - name: Enable and start the Docker HTTP firewall
+      ansible.builtin.systemd_service:
+        name: docker-test-firewall.service
+        enabled: true
+        state: started
+        daemon_reload: true
+
+    - name: Run the Docker test container
+      community.docker.docker_container:
+        name: "{{ docker_test_container_name }}"
+        image: "{{ docker_test_image }}"
+        state: started
+        restart_policy: unless-stopped
+        published_ports:
+          - "[::]:{{ docker_test_host_port }}:{{ docker_test_container_port }}"
+
+  handlers:
+    - name: Restart Docker HTTP firewall
+      ansible.builtin.systemd_service:
+        name: docker-test-firewall.service
+        state: restarted
+        daemon_reload: true
+

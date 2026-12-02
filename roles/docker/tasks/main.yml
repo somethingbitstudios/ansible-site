@@ -1,0 +1,120 @@
+---
+- name: Verify that the operating system is supported by this role
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['os_family'] in ['Debian', 'RedHat']
+      - >-
+        (ansible_facts['os_family'] == 'Debian' and
+        ansible_facts['distribution'] in ['Debian', 'Ubuntu']) or
+        (ansible_facts['os_family'] == 'RedHat' and
+        ansible_facts['distribution'] in docker_engine_rpm_repository_distribution_map)
+    fail_msg: >-
+      Unsupported distribution: {{ ansible_facts['distribution'] }}.
+
+- name: Verify that the CPU architecture has a Docker APT mapping
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['architecture'] in docker_engine_apt_architecture_map
+    fail_msg: "Unsupported APT architecture: {{ ansible_facts['architecture'] }}"
+  when: ansible_facts['os_family'] == 'Debian'
+
+- name: Remove conflicting packages on Debian-family systems
+  ansible.builtin.apt:
+    name: "{{ docker_engine_debian_conflicting_packages }}"
+    state: absent
+    purge: false
+  when: ansible_facts['os_family'] == 'Debian'
+
+- name: Install Docker APT prerequisites
+  ansible.builtin.apt:
+    name: "{{ docker_engine_debian_prerequisite_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  when: ansible_facts['os_family'] == 'Debian'
+
+- name: Ensure the APT keyring directory exists
+  ansible.builtin.file:
+    path: "{{ docker_engine_apt_keyring_path }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: ansible_facts['os_family'] == 'Debian'
+
+- name: Download the official Docker APT signing key
+  ansible.builtin.get_url:
+    url: "{{ docker_engine_apt_gpg_key_url }}"
+    dest: "{{ docker_engine_apt_key_path }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when: ansible_facts['os_family'] == 'Debian'
+
+- name: Configure the official Docker APT repository
+  ansible.builtin.apt_repository:
+    repo: "{{ docker_engine_apt_repository }}"
+    filename: docker
+    state: present
+    update_cache: true
+  when: ansible_facts['os_family'] == 'Debian'
+
+- name: Remove conflicting packages on RPM-family systems
+  ansible.builtin.package:
+    name: "{{ docker_engine_rpm_conflicting_packages }}"
+    state: absent
+  when: ansible_facts['os_family'] == 'RedHat'
+
+- name: Download the official Docker RPM signing key
+  ansible.builtin.get_url:
+    url: "{{ docker_engine_rpm_gpg_key_url }}"
+    dest: /etc/pki/rpm-gpg/RPM-GPG-KEY-docker
+    owner: root
+    group: root
+    mode: "0644"
+  when: ansible_facts['os_family'] == 'RedHat'
+
+- name: Check whether Docker's RPM signing key is already installed
+  ansible.builtin.command:
+    argv:
+      - rpm
+      - -q
+      - gpg-pubkey-621e9f35
+  register: docker_rpm_key_check
+  changed_when: false
+  failed_when: false
+  when: ansible_facts['os_family'] == 'RedHat'
+
+- name: Import the official Docker RPM signing key
+  ansible.builtin.command:
+    argv:
+      - rpmkeys
+      - --import
+      - /etc/pki/rpm-gpg/RPM-GPG-KEY-docker
+  when:
+    - ansible_facts['os_family'] == 'RedHat'
+    - docker_rpm_key_check.rc != 0
+
+- name: Configure the official Docker RPM repository
+  ansible.builtin.yum_repository:
+    name: docker-ce-stable
+    description: Docker CE Stable - {{ ansible_facts['distribution'] }}
+    baseurl: "{{ docker_engine_rpm_repository_baseurl }}"
+    enabled: true
+    gpgcheck: true
+    gpgkey: "{{ docker_engine_rpm_gpg_key_url }}"
+    state: present
+  when: ansible_facts['os_family'] == 'RedHat'
+
+- name: Install Docker Engine and its plugins
+  ansible.builtin.package:
+    name: "{{ docker_engine_packages }}"
+    state: "{{ docker_engine_package_state }}"
+  notify: Restart Docker Engine
+
+- name: Enable and start Docker Engine
+  ansible.builtin.service:
+    name: "{{ docker_engine_service_name }}"
+    state: "{{ docker_engine_service_state }}"
+    enabled: "{{ docker_engine_service_enabled }}"
+

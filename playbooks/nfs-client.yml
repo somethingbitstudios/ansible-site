@@ -21,8 +21,9 @@
       ansible.builtin.file:
         path: "{{ nfs_mount_path }}"
         state: directory
+        owner: root
+        group: root
         mode: "0755"
-
     - name: Mount NFS share from peer
       ansible.posix.mount:
         src: "[{{ nfs_peer_ip }}]:/"

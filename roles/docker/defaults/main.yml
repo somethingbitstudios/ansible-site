@@ -1,0 +1,41 @@
+---
+docker_engine_package_state: present
+
+docker_engine_packages:
+  - docker-ce
+  - docker-ce-cli
+  - containerd.io
+  - docker-buildx-plugin
+  - docker-compose-plugin
+
+docker_engine_service_name: docker
+docker_engine_service_state: started
+docker_engine_service_enabled: true
+
+docker_engine_repository_channel: stable
+
+docker_engine_debian_prerequisite_packages:
+  - ca-certificates
+  - curl
+
+docker_engine_debian_conflicting_packages:
+  - docker.io
+  - docker-doc
+  - docker-compose
+  - docker-compose-v2
+  - podman-docker
+  - containerd
+  - runc
+
+docker_engine_rpm_conflicting_packages:
+  - docker
+  - docker-client
+  - docker-client-latest
+  - docker-common
+  - docker-latest
+  - docker-latest-logrotate
+  - docker-logrotate
+  - docker-selinux
+  - docker-engine-selinux
+  - docker-engine
+

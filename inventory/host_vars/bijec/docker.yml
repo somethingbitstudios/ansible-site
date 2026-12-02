@@ -1,0 +1,6 @@
+---
+#TUL only
+docker_test_allowed_networks:
+  - "147.230.0.0/16"
+  - "2001:718:1c01:11::1:17/128"
+

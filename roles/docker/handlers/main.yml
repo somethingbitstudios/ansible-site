@@ -1,0 +1,6 @@
+---
+- name: Restart Docker Engine
+  ansible.builtin.service:
+    name: "{{ docker_engine_service_name }}"
+    state: restarted
+

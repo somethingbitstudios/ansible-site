@@ -1,0 +1,32 @@
+---
+docker_engine_apt_keyring_path: /etc/apt/keyrings
+docker_engine_apt_key_path: /etc/apt/keyrings/docker.asc
+docker_engine_apt_gpg_key_url: "https://download.docker.com/linux/{{ ansible_facts['distribution'] | lower }}/gpg"
+docker_engine_apt_repository: >-
+  deb [arch={{ docker_engine_apt_architecture }} signed-by={{ docker_engine_apt_key_path }}]
+  https://download.docker.com/linux/{{ ansible_facts['distribution'] | lower }}
+  {{ ansible_facts['distribution_release'] }} {{ docker_engine_repository_channel }}
+
+docker_engine_apt_architecture_map:
+  x86_64: amd64
+  aarch64: arm64
+  armv7l: armhf
+  armv6l: armhf
+  s390x: s390x
+  ppc64le: ppc64el
+
+docker_engine_apt_architecture: "{{ docker_engine_apt_architecture_map[ansible_facts['architecture']] }}"
+
+docker_engine_rpm_repository_distribution_map:
+  Fedora: fedora
+  RedHat: rhel
+  Rocky: rocky
+  AlmaLinux: alma
+  OracleLinux: oracle
+  CentOS: centos
+
+docker_engine_rpm_repository_distribution: "{{ docker_engine_rpm_repository_distribution_map[ansible_facts['distribution']] }}"
+docker_engine_rpm_repository_baseurl: >-
+  https://download.docker.com/linux/{{ docker_engine_rpm_repository_distribution }}/$releasever/$basearch/{{ docker_engine_repository_channel }}
+docker_engine_rpm_gpg_key_url: "https://download.docker.com/linux/centos/gpg"
+

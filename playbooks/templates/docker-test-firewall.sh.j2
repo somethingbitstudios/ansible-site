@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ip6tables_bin="$(command -v ip6tables)"
+chain="{{ docker_test_firewall_chain }}"
+external_interface="{{ docker_test_external_interface }}"
+
+# ipv6
+"${ip6tables_bin}" -S DOCKER-USER >/dev/null
+
+# create dedicated firewall chain if necessary
+"${ip6tables_bin}" -N "${chain}" 2>/dev/null || true
+"${ip6tables_bin}" -F "${chain}"
+
+# firewall chain
+"${ip6tables_bin}" -C DOCKER-USER -j "${chain}" 2>/dev/null || \
+  "${ip6tables_bin}" -I DOCKER-USER 1 -j "${chain}"
+
+# allow network
+{% for network in docker_test_allowed_networks %}
+"${ip6tables_bin}" -A "${chain}" \
+  -i "${external_interface}" \
+  -s "{{ network }}" \
+  -p tcp --dport {{ docker_test_container_port }} \
+  -m comment --comment "Allow TUL to Docker test" \
+  -j ACCEPT
+{% endfor %}
+
+# reject all other traffic
+"${ip6tables_bin}" -A "${chain}" \
+  -i "${external_interface}" \
+  -p tcp --dport {{ docker_test_container_port }} \
+  -m comment --comment "Restrict Docker test to TUL networks" \
+  -j DROP
+
+# let docker network outside test work
+"${ip6tables_bin}" -A "${chain}" -j RETURN
